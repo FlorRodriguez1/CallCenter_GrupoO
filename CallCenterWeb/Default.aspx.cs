@@ -14,6 +14,13 @@ namespace CallCenterWeb
     {
         protected void Page_Load(object sender, EventArgs e)
         {
+            if (Session["Usuario"] == null)
+            {
+                Response.Redirect("Login.aspx", false);
+                Context.ApplicationInstance.CompleteRequest();
+                return;
+            }
+
             if (IsPostBack)
                 return;
 
@@ -23,8 +30,9 @@ namespace CallCenterWeb
 
         private void RellenarEstadisticas()
         {
-
             List<Incidencia> lista = new IncidenciaNegocio().Listar();
+            Usuario usuario = Session["Usuario"] as Usuario;
+
             int abiertas = 0;
             int analisis = 0;
             int resueltasHoy = 0;
@@ -32,8 +40,8 @@ namespace CallCenterWeb
             foreach (Incidencia inc in lista)
             {
                 // El telefonista solo cuenta las que tiene asignadas
-                Usuario usuario = Session["Usuario"] as Usuario;
-                if (usuario.Perfil == Perfil.Telefonista && inc.UsuarioAsignado.IdUsuario != usuario.IdUsuario)
+                if (usuario != null && usuario.Perfil == Perfil.Telefonista &&
+                   (inc.UsuarioAsignado == null || inc.UsuarioAsignado.IdUsuario != usuario.IdUsuario))
                     continue;
 
                 if (inc.Estado == EstadoIncidencia.Abierto ||
@@ -59,10 +67,12 @@ namespace CallCenterWeb
             litResueltas.Text = resueltasHoy.ToString();
             litReaperturas.Text = new SolicitudReaperturaNegocio().ContarPorEstado(EstadoSolicitud.Pendiente).ToString();
         }
+
         private void CargarRecientes()
         {
             List<Incidencia> lista = new IncidenciaNegocio().Listar();
             List<Incidencia> recientes = new List<Incidencia>();
+            Usuario usuario = Session["Usuario"] as Usuario;
             string busqueda = txtBuscar.Text.Trim().ToUpper();
 
             foreach (Incidencia inc in lista)
@@ -70,8 +80,9 @@ namespace CallCenterWeb
                 // las cerradas no se muestran en el inicio
                 if (inc.Estado == EstadoIncidencia.Cerrado)
                     continue;
-                Usuario usuario = Session["Usuario"] as Usuario;
-                if (usuario != null && usuario.Perfil == Perfil.Telefonista && inc.UsuarioAsignado.IdUsuario != usuario.IdUsuario)
+
+                if (usuario != null && usuario.Perfil == Perfil.Telefonista &&
+                   (inc.UsuarioAsignado == null || inc.UsuarioAsignado.IdUsuario != usuario.IdUsuario))
                     continue;
 
                 if (busqueda != "")
@@ -105,6 +116,8 @@ namespace CallCenterWeb
 
         protected string ClasePrioridad(object descripcion)
         {
+            if (descripcion == null) return "badge bg-secondary";
+
             switch (descripcion.ToString())
             {
                 case "Urgente": return "badge bg-danger";
